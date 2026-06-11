@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Daily Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f1117; --surface: #181c27; --surface2: #1f2435; --border: #2a2f42;
+    --accent: #e8323c; --green: #2ecc71; --yellow: #f1c40f;
+    --text: #e8eaf0; --muted: #7a8099;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; padding: 24px 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .header-left h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; }
+  .header-left .date { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: transparent; border: 1px solid #7a2020; color: #ff6b6b; }
+  .btn-danger:hover { background: #3d1515; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #c0282f; }
+  .main-grid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .section-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: row; align-items: center; gap: 10px; transition: border-color 0.15s; }
+  .section-card.drag-over { border-color: var(--accent); background: #1f1620; }
+  .section-header { display: flex; align-items: center; gap: 6px; flex-shrink: 0; width: 80px; }
+  .section-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted); }
+  .section-title.car { color: #6b9fff; }
+  .section-title.road { color: #f97316; }
+  .section-count { font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; background: var(--surface2); border-radius: 20px; padding: 1px 6px; color: var(--muted); flex-shrink: 0; }
+  .role-badge { font-size: 0.6rem; font-weight: 800; border-radius: 4px; padding: 2px 5px; flex-shrink: 0; letter-spacing: 0.3px; font-family: 'JetBrains Mono', monospace; cursor: pointer; }
+  .role-leader { background: #2a1f4a; color: #a78bfa; border: 1px solid #4c3a8a; }
+  .role-rep { background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
+  .role-trainee { background: #1a2e1a; color: #5dbb6a; border: 1px solid #2d5e2d; }
+  .role-select { position: fixed; z-index: 50; background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; display: none; min-width: 90px; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+  .role-select.open { display: block; }
+  .role-option { padding: 6px 10px; font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: background 0.1s; }
+  .role-option:hover { background: var(--border); }
+  .person-list { display: flex; flex-direction: row; flex-wrap: wrap; gap: 5px; flex: 1; }
+  .person-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 7px; padding: 4px 8px; display: flex; align-items: center; gap: 5px; cursor: grab; user-select: none; transition: all 0.15s; height: 30px; }
+  .person-card:hover { border-color: #3d4560; }
+  .person-card.dragging { opacity: 0.4; cursor: grabbing; }
+  .person-card.is-driver { border-color: var(--accent); background: #1f1620; }
+  .person-card.leads-sent { border-color: var(--green); background: #0f1e15; }
+  .person-card.is-driver.leads-sent { border-color: var(--yellow); background: #1e1c0f; }
+  .drag-handle { color: var(--border); font-size: 0.7rem; flex-shrink: 0; }
+  .person-name { font-size: 0.78rem; font-weight: 500; white-space: nowrap; }
+  .person-actions { display: flex; gap: 3px; flex-shrink: 0; }
+  .action-btn { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--border); background: transparent; cursor: pointer; font-size: 0.62rem; display: flex; align-items: center; justify-content: center; transition: all 0.15s; color: var(--muted); }
+  .action-btn:hover { border-color: #3d4560; color: var(--text); }
+  .action-btn.active-driver { background: var(--accent); border-color: var(--accent); color: white; }
+  .action-btn.active-leads { background: var(--green); border-color: var(--green); color: white; }
+  .action-btn.remove-btn:hover { background: #3d1515; border-color: #7a2020; color: #ff6b6b; }
+  .bottom-row { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+  .unassigned-section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-height: 60px; transition: border-color 0.15s; }
+  .unassigned-section.drag-over { border-color: var(--accent); background: #1f1620; }
+  .unassigned-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .unassigned-title { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+  .add-person-row { display: flex; gap: 8px; margin-top: 10px; }
+  .add-person-input { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; color: var(--text); font-size: 0.82rem; font-family: 'Inter', sans-serif; outline: none; transition: border-color 0.15s; }
+  .add-person-input:focus { border-color: var(--accent); }
+  .add-person-input::placeholder { color: var(--muted); }
+  .add-role-select { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; color: var(--text); font-size: 0.78rem; font-family: 'Inter', sans-serif; outline: none; cursor: pointer; }
+  .add-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--green); background: #1a3d28; color: var(--green); font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.15s; }
+  .add-btn:hover { background: #1f5232; }
+  .late-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:7px; font-size:0.78rem; font-weight:500; cursor:pointer; border:1px solid var(--border); background:var(--surface2); color:var(--muted); transition:all 0.15s; user-select:none; height:30px; }
+  .late-chip:hover { border-color:#7a2020; color:#ff6b6b; }
+  .late-chip.marked { background:#2a0f0f; border-color:#e8323c; color:#ff6b6b; font-weight:700; }
+  .late-chip .late-dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 10px 18px; border-radius: 8px; font-size: 0.8rem; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; }
+  .toast.show { opacity: 1; }
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px; width: 380px; max-width: 95vw; }
+  .modal h2 { font-size: 1rem; margin-bottom: 8px; }
+  .modal p { font-size: 0.82rem; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-left">
+    <h1>🚗 Daily Team Tracker</h1>
+    <div class="date" id="date-display"></div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-ghost" onclick="openModal('new-day')">↺ New Day</button>
+    <button class="btn btn-danger" onclick="openModal('clear-all')">🗑 Clear All</button>
+    <button class="btn btn-primary" onclick="saveState()">💾 Save</button>
+  </div>
+</header>
+
+<div class="main-grid" id="car-sections-grid"></div>
+
+<div class="bottom-row">
+  <div class="section-card" id="section-field" data-section="field"
+    ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'field')">
+    <div class="section-header"><span>🚶</span><span class="section-title">Field</span><span class="section-count" id="count-field">0</span></div>
+    <div class="person-list" id="list-field"></div>
+  </div>
+
+  <div class="section-card" id="section-roadtrip" data-section="roadtrip"
+    ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'roadtrip')">
+    <div class="section-header"><span>🛣️</span><span class="section-title road">Road Trip</span><span class="section-count" id="count-roadtrip">0</span></div>
+    <div class="person-list" id="list-roadtrip"></div>
+  </div>
+
+  <!-- LATE SECTION -->
+  <div class="unassigned-section" id="late-section">
+    <div class="unassigned-header">
+      <span>⏰</span>
+      <span class="unassigned-title" style="color:#ff6b6b">Late</span>
+      <span class="section-count" style="margin-left:auto;color:#ff6b6b" id="count-late">0</span>
+    </div>
+    <div id="late-roster" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+  </div>
+
+  <div class="unassigned-section" id="section-unassigned" data-section="unassigned"
+    ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'unassigned')">
+    <div class="unassigned-header">
+      <span>👥</span>
+      <span class="unassigned-title">Unassigned</span>
+      <span class="section-count" style="margin-left:auto" id="count-unassigned">0</span>
+    </div>
+    <div class="person-list" id="list-unassigned"></div>
+    <div class="add-person-row">
+      <input class="add-person-input" id="add-name-input" type="text" placeholder="Add team member…" maxlength="40" onkeydown="if(event.key==='Enter') addPerson()">
+      <select class="add-role-select" id="add-role-select">
+        <option value="rep">Rep</option>
+        <option value="leader">Leader</option>
+        <option value="trainee">Trainee</option>
+      </select>
+      <button class="add-btn" onclick="addPerson()">+</button>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div> Driver</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Leads Sent</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Driver + Leads</div>
+  <div class="legend-item"><span class="role-badge role-leader">L</span> Leader</div>
+  <div class="legend-item"><span class="role-badge role-rep">R</span> Rep</div>
+  <div class="legend-item"><span class="role-badge role-trainee">T</span> Trainee</div>
+  <div class="legend-item" style="margin-left:auto;font-size:0.72rem">Click badge to change role · 🚗 driver · ✉ leads · ✕ remove</div>
+</div>
+
+<div class="modal-backdrop" id="new-day-modal">
+  <div class="modal">
+    <h2>Start a new day?</h2>
+    <p>Car assignments are <strong>kept</strong>. Drivers, leads sent, late marks, and field/road trip members will be cleared.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-primary" onclick="doNewDay()">New Day</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="clear-all-modal">
+  <div class="modal">
+    <h2>Clear everything?</h2>
+    <p>Resets <strong>all</strong> assignments, cars, drivers, leads, and late marks. Team roster is kept.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-danger" onclick="doClearAll()">Clear All</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="role-dropdown" class="role-select">
+  <div class="role-option" onclick="setRole('leader')"><span class="role-badge role-leader">L</span> Leader</div>
+  <div class="role-option" onclick="setRole('rep')"><span class="role-badge role-rep">R</span> Rep</div>
+  <div class="role-option" onclick="setRole('trainee')"><span class="role-badge role-trainee">T</span> Trainee</div>
+</div>
+
+<script>
+const DEFAULT_TEAM = [];
+
+const CAR_SECTIONS=[{id:"car1",label:"Car 1"},{id:"car2",label:"Car 2"},{id:"car3",label:"Car 3"},{id:"car4",label:"Car 4"},{id:"car5",label:"Car 5"},{id:"car6",label:"Car 6"}];
+const ALL_SECTIONS = [...CAR_SECTIONS.map(s=>s.id), "field", "roadtrip", "unassigned"];
+const STORAGE_KEY="team-tracker-v5";
+const ROLE_ORDER={leader:0,rep:1,trainee:2};
+let state={}, draggedPerson=null, roleDropdownTarget=null;
+
+function sortedNames(arr){
+  return [...arr].sort((a,b)=>{
+    const ra=ROLE_ORDER[getRoleOf(a)]??1, rb=ROLE_ORDER[getRoleOf(b)]??1;
+    if(ra!==rb) return ra-rb;
+    return a.localeCompare(b);
+  });
+}
+function initFreshState(){
+  const secs={unassigned:[], field:[], roadtrip:[]};
+  CAR_SECTIONS.forEach(s=>secs[s.id]=[]);
+  state={team:[], sections:secs, drivers:{}, leads:{}, late:{}};
+}
+function loadState(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      state=JSON.parse(raw);
+      ALL_SECTIONS.forEach(s=>{ if(!state.sections[s]) state.sections[s]=[]; });
+      if(!state.late) state.late={};
+    } else initFreshState();
+  } catch(e){ initFreshState(); }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); showToast("Saved ✓"); }
+function getRoleOf(name){ const t=state.team.find(t=>t.name===name); return t?t.role:"rep"; }
+function getSectionOf(name){ for(const[sid,members] of Object.entries(state.sections)){ if(members.includes(name)) return sid; } return null; }
+function movePerson(name,toSection){
+  const from=getSectionOf(name);
+  if(from) state.sections[from]=state.sections[from].filter(n=>n!==name);
+  if(!state.sections[toSection]) state.sections[toSection]=[];
+  state.sections[toSection].push(name);
+  state.sections[toSection]=sortedNames(state.sections[toSection]);
+}
+function addPerson(){
+  const input=document.getElementById("add-name-input");
+  const roleSelect=document.getElementById("add-role-select");
+  const name=input.value.trim();
+  if(!name) return;
+  if(state.team.find(t=>t.name.toLowerCase()===name.toLowerCase())){ showToast("Already on the team"); return; }
+  state.team.push({name, role:roleSelect.value});
+  state.sections.unassigned.push(name);
+  state.sections.unassigned=sortedNames(state.sections.unassigned);
+  input.value="";
+  renderAll(); renderLate(); saveState(); showToast(`Added ${name}`);
+}
+function removePerson(name){
+  state.team=state.team.filter(t=>t.name!==name);
+  for(const sid of Object.keys(state.sections)) state.sections[sid]=state.sections[sid].filter(n=>n!==name);
+  delete state.drivers[name]; delete state.leads[name]; delete state.late[name];
+  renderAll(); renderLate(); saveState(); showToast(`Removed ${name}`);
+}
+function toggleDriver(name){ state.drivers[name]=!state.drivers[name]; renderAll(); saveState(); }
+function toggleLeads(name){ state.leads[name]=!state.leads[name]; renderAll(); saveState(); }
+function openRoleDropdown(name,badgeEl){
+  roleDropdownTarget=name;
+  const dd=document.getElementById("role-dropdown");
+  const rect=badgeEl.getBoundingClientRect();
+  dd.style.top=(rect.bottom+4)+"px"; dd.style.left=rect.left+"px";
+  dd.classList.add("open");
+  setTimeout(()=>document.addEventListener("click",closeRoleDropdownOutside,{once:true}),0);
+}
+function closeRoleDropdownOutside(e){ if(!document.getElementById("role-dropdown").contains(e.target)) document.getElementById("role-dropdown").classList.remove("open"); }
+function setRole(role){
+  if(!roleDropdownTarget) return;
+  const t=state.team.find(t=>t.name===roleDropdownTarget);
+  if(t) t.role=role;
+  document.getElementById("role-dropdown").classList.remove("open");
+  roleDropdownTarget=null; renderAll(); saveState();
+}
+function onDragStart(e,name){
+  draggedPerson=name; e.dataTransfer.effectAllowed="move";
+  setTimeout(()=>{ const el=document.querySelector(`[data-person="${CSS.escape(name)}"]`); if(el) el.classList.add("dragging"); },0);
+}
+function onDragEnd(e,name){ const el=document.querySelector(`[data-person="${CSS.escape(name)}"]`); if(el) el.classList.remove("dragging"); }
+function onDragOver(e){ e.preventDefault(); e.currentTarget.classList.add("drag-over"); }
+function onDragLeave(e){ e.currentTarget.classList.remove("drag-over"); }
+function onDrop(e,sectionId){
+  e.preventDefault(); e.currentTarget.classList.remove("drag-over");
+  if(draggedPerson){ movePerson(draggedPerson,sectionId); draggedPerson=null; renderAll(); saveState(); }
+}
+function makePersonCard(name){
+  const isDriver=!!state.drivers[name], hasLeads=!!state.leads[name], role=getRoleOf(name);
+  const roleClass=role==='leader'?'role-leader':role==='trainee'?'role-trainee':'role-rep';
+  const roleLabel=role==='leader'?'L':role==='trainee'?'T':'R';
+  const safe=name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  const card=document.createElement("div");
+  card.className="person-card"+(isDriver?" is-driver":"")+(hasLeads?" leads-sent":"");
+  card.setAttribute("data-person",name); card.draggable=true;
+  card.addEventListener("dragstart",e=>onDragStart(e,name));
+  card.addEventListener("dragend",e=>onDragEnd(e,name));
+  card.innerHTML=`
+    <span class="drag-handle">⠿</span>
+    <span class="role-badge ${roleClass}" title="Change role" onclick="event.stopPropagation();openRoleDropdown('${safe}',this)">${roleLabel}</span>
+    <span class="person-name">${name}</span>
+    <div class="person-actions">
+      <button class="action-btn ${isDriver?'active-driver':''}" title="Driver" onclick="toggleDriver('${safe}')">🚗</button>
+      <button class="action-btn ${hasLeads?'active-leads':''}" title="Leads sent" onclick="toggleLeads('${safe}')">✉</button>
+      <button class="action-btn remove-btn" title="Remove" onclick="removePerson('${safe}')">✕</button>
+    </div>`;
+  return card;
+}
+function renderSection(sectionId){
+  const list=document.getElementById(`list-${sectionId}`);
+  const countEl=document.getElementById(`count-${sectionId}`);
+  if(!list) return;
+  const members=sortedNames(state.sections[sectionId]||[]);
+  if(countEl) countEl.textContent=members.length;
+  list.innerHTML="";
+  members.forEach(name=>list.appendChild(makePersonCard(name)));
+}
+function renderLate(){
+  const roster=document.getElementById("late-roster");
+  const countEl=document.getElementById("count-late");
+  if(!roster) return;
+  roster.innerHTML="";
+  const sorted=sortedNames(state.team.map(t=>t.name));
+  const lateCount=sorted.filter(n=>state.late&&state.late[n]).length;
+  if(countEl) countEl.textContent=lateCount;
+  sorted.forEach(name=>{
+    const isLate=!!(state.late&&state.late[name]);
+    const chip=document.createElement("div");
+    chip.className="late-chip"+(isLate?" marked":"");
+    chip.innerHTML=`<span class="late-dot"></span>${name}`;
+    chip.onclick=()=>{ if(!state.late) state.late={}; state.late[name]=!state.late[name]; renderLate(); saveState(); };
+    roster.appendChild(chip);
+  });
+}
+function renderAll(){
+  CAR_SECTIONS.forEach(s=>renderSection(s.id));
+  renderSection("field"); renderSection("roadtrip"); renderSection("unassigned");
+  document.getElementById("date-display").textContent=
+    new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+function buildCarSections(){
+  const grid=document.getElementById("car-sections-grid"); grid.innerHTML="";
+  CAR_SECTIONS.forEach(s=>{
+    const div=document.createElement("div");
+    div.className="section-card"; div.id=`section-${s.id}`; div.setAttribute("data-section",s.id);
+    div.setAttribute("ondragover","onDragOver(event)"); div.setAttribute("ondragleave","onDragLeave(event)");
+    div.setAttribute("ondrop",`onDrop(event,'${s.id}')`);
+    div.innerHTML=`<div class="section-header"><span>🚗</span><span class="section-title car">${s.label}</span><span class="section-count" id="count-${s.id}">0</span></div><div class="person-list" id="list-${s.id}"></div>`;
+    grid.appendChild(div);
+  });
+}
+function openModal(id){ document.getElementById(`${id}-modal`).classList.add("open"); }
+function closeModals(){ document.querySelectorAll(".modal-backdrop").forEach(m=>m.classList.remove("open")); }
+function doNewDay(){
+  closeModals();
+  ["field","roadtrip"].forEach(sec=>{
+    (state.sections[sec]||[]).forEach(n=>state.sections.unassigned.push(n));
+    state.sections[sec]=[];
+  });
+  state.sections.unassigned=sortedNames(state.sections.unassigned);
+  state.drivers={}; state.leads={}; state.late={};
+  renderAll(); renderLate(); saveState(); showToast("New day — cars kept ✓");
+}
+function doClearAll(){
+  closeModals();
+  const secs={unassigned:sortedNames(state.team.map(t=>t.name)), field:[], roadtrip:[]};
+  CAR_SECTIONS.forEach(s=>secs[s.id]=[]);
+  state.sections=secs; state.drivers={}; state.leads={}; state.late={};
+  renderAll(); renderLate(); saveState(); showToast("Cleared everything ✓");
+}
+function showToast(msg){
+  const t=document.getElementById("toast"); t.textContent=msg;
+  t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2200);
+}
+buildCarSections(); loadState(); renderAll(); renderLate();
+</script>
+</body>
+</html>
